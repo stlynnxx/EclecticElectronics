@@ -8,6 +8,7 @@ from xml.etree.ElementTree import QName
 
 from flask import Flask, render_template, request, redirect, url_for, current_app, jsonify, send_file, abort
 from werkzeug.utils import secure_filename
+from image_validation import ImageValidationError, MAX_IMAGE_SIZE, save_upload_atomically, validate_image_data
 
 import random
 import string
@@ -422,9 +423,7 @@ def generator():
 
 
 @app.route('/quotesubmit', methods=['POST'])
-
 def quotesubmit():
-
     passer = []
     fname = request.form.get('fname')
     lname = request.form.get('lname')
@@ -434,16 +433,20 @@ def quotesubmit():
     details = request.form.get('details')
     photo = request.files.get('photo')
     photo_url = None
+    saved_path = None
+
     if photo and photo.filename:
-        if not allowed_file(photo.filename):
-            return "Unsupported file type", 400
-    # Sanitize
         original = secure_filename(photo.filename)
-        ext = original.rsplit('.', 1)[1].lower()
-        new_name = f"{uuid.uuid4().hex}.{ext}"
-        save_path = os.path.join(app.config['UPLOAD_FOLDER'], new_name)
-        photo.save(save_path)
+        image_data = photo.stream.read(MAX_IMAGE_SIZE + 1)
+        try:
+            extension = validate_image_data(image_data, original)
+        except ImageValidationError as exc:
+            return str(exc), 400
+
+        new_name = f"{uuid.uuid4().hex}.{extension}"
+        saved_path = save_upload_atomically(image_data, app.config['UPLOAD_FOLDER'], new_name)
         photo_url = f"/uploads/{new_name}"
+
     entry = {
         'fname': fname,
         'lname': lname,
@@ -453,15 +456,24 @@ def quotesubmit():
         'details': details,
         'photo_url': photo_url,
     }
-    if os.path.exists(QUOTES_FILE):
-        with open(QUOTES_FILE, 'r', encoding="utf-8") as f:
-            passer = json.load(f)
-    else:
-        passer = []
 
-    passer.append(entry)
-    with open(QUOTES_FILE, 'w', encoding='utf-8') as f:
-        json.dump(passer, f, indent=2)
+    try:
+        if os.path.exists(QUOTES_FILE):
+            with open(QUOTES_FILE, 'r', encoding="utf-8") as f:
+                passer = json.load(f)
+        else:
+            passer = []
+
+        passer.append(entry)
+        with open(QUOTES_FILE, 'w', encoding='utf-8') as f:
+            json.dump(passer, f, indent=2)
+    except Exception:
+        if saved_path:
+            try:
+                os.remove(saved_path)
+            except FileNotFoundError:
+                pass
+        raise
 
     return redirect(url_for('quote'))
 
