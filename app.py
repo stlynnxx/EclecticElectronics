@@ -53,12 +53,12 @@ app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
 
 
 # Update data
-SP_VERSION = "2.6.5"
+SP_VERSION = "2.6.6"
 SP_UPDATE_INFO = {
     "latest": SP_VERSION,
     "url": f"https://eclecticelectronics.fly.dev/api/download/{SP_VERSION}",
-    "sha256": "67a5724c775d5a842809116820fde69f5517d9077247d90db045e03052be3ee6",
-    "Release Date": "12/6/2026",
+    "sha256": "b6b9bf69b50d9527be5e1e9e512849029914fc5c1142a9c51f655caa5a44faa5",
+    "Release Date": "12/8/2026",
     "notes": ""
 }
 DWNLOADERR_VERSION = "1.0.1"
